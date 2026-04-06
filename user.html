@@ -7,7 +7,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
 </head>
 <body>
-    <div class="container">
+    <div class="container mt-5">
         <div class="row">
             <div class="col-lg-12">
                 <div class="card">
@@ -15,6 +15,7 @@
                         Data User
                     </div>
                     <div class="card-body">
+                        <div id="userMsg" class="mt-2"></div>
                         <table class="table table-bordered table-striped">
                             <thead>
                                 <tr>
@@ -30,6 +31,38 @@
                         </table>
                     </div>
                 </div>
+
+                
+                <!-- Modal -->
+                <div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                    <div class="modal-header">
+                        <h1 class="modal-title fs-5" id="exampleModalLabel">Edit User</h1>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="edit_id">
+                        <div class="mb-3">
+                            <label for="" class="form-label">Name</label>
+                            <input type="text" class="form-control" id="edit_name">
+                        </div>
+                        <div class="mb-3">
+                            <label for="" class="form-label">Email</label>
+                            <input type="text" class="form-control" id="edit_email">
+                        </div>
+                        <div class="mb-3">
+                            <label for="" class="form-label">Password</label>
+                            <input type="text" class="form-control" id="edit_password">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button onclick="updateUser()" type="button" class="btn btn-primary">Save changes</button>
+                    </div>
+                    </div>
+                </div>
+                </div>
             </div>
         </div>
     </div>
@@ -44,6 +77,7 @@
 
             try {
                 const res = await fetch('http://localhost:8000/api/users',{
+                    method: "GET",
                     headers: {
                         "Authorization": "Bearer " + token,
                         "Content-Type": "application/json"
@@ -60,13 +94,123 @@
                                 <td>${index += 1}</td>
                                 <td>${user.name}</td>
                                 <td>${user.email}</td>
-                                <td>Edit | Delete</td>
+                                <td> <button class="btn btn-success" onclick="openEdit(${user.id})"> Edit </button> 
+                                     <button class="btn btn-danger btn-sm" onclick="deleteUser(${user.id})"> Delete </button>
+                                </td>
                             </tr>
                         `;
                     });
                 }
             } catch (error) {
-                
+                console.log(error)
+            }
+        }
+
+        async function openEdit(id){
+            console.log(id);
+            const token = localStorage.getItem('token');
+            try {
+                const res = await fetch(`http://localhost:8000/api/users/${id}`,{
+                    method: "GET",
+                    headers: {
+                        "Authorization": "Bearer " + token,
+                        "Content-Type": "application/json"
+                    }
+                });
+                console.log(res);
+                const data = await res.json();
+                const user = data.data;
+                document.getElementById('edit_id').value = user.id
+                document.getElementById('edit_name').value = user.name
+                document.getElementById('edit_email').value = user.email
+
+                new bootstrap.Modal(document.getElementById('editModal')).show();
+
+            } catch (error) {
+                console.log(error)
+            }
+        }
+
+        async function updateUser(){
+            const token = localStorage.getItem('token');
+            const msg = document.getElementById('userMsg');
+            msg.innerHTML = ""
+            
+            try {
+                const id = document.getElementById('edit_id').value;
+                const name = document.getElementById('edit_name').value;
+                const email = document.getElementById('edit_email').value;
+                const password = document.getElementById('edit_password').value;
+
+                const res = await fetch(`http://localhost:8000/api/users/${id}`,{
+                    method: "PUT",
+                    headers:{
+                        "Content-Type":"application/json",
+                        "Authorization":"Bearer " + token
+                    },
+                    body: JSON.stringify({
+                        name:name,
+                        email:email,
+                        password:password,
+                    })
+                });
+
+                const data = await res.json();
+                if(res.status === 200){
+                    msg.innerHTML = `<div class='alert alert-success'>${data.message}</div>`
+
+                    document.getElementById('edit_password').value = "";
+                    setTimeout(() => {
+                        msg.innerHTML = ""
+                        bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
+                        getUsers();
+                    }, 4000);
+                } else if (res.status === 422) {
+                        let errors = "";
+                        for (const key in data.errors) {
+                            errors += `<li>${data.errors[key][0]}</li>`
+                        }
+
+                        msg.innerHTML = `<div class="alert alert-danger">
+                            <ul>
+                                ${errors}
+                            </ul>
+                        </div>`;
+
+                    } else {
+
+                    }
+                    
+            } catch (error) {
+                console.log(error)
+            }
+        }
+
+        async function deleteUser(id){
+            const confirmBox = confirm('Arey you sure want to delete this data?');
+            if(!confirmBox) return;
+            const token = localStorage.getItem('token');
+            const msg = document.getElementById('userMsg');
+            msg.innerHTML = ""
+
+            try {
+                const res = await fetch(`http://localhost:8000/api/users/${id}`,{
+                    method: "DELETE",
+                    headers: {
+                        "Content-Type":"application/json",
+                        "Authorization":"Bearer " + token
+                    }
+                });
+
+                const data = await res.json();
+                if (res.status === 200){
+                    msg.innerHTML = `<div class="alert alert-success">${data.message}</div>`
+                    getUsers();
+                } else {
+                    alert(data.message || "Delete user success");
+                }
+            } catch (error) {
+                console.log(error);
             }
         }
 
